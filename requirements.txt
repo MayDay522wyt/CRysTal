@@ -1,0 +1,12 @@
+numpy
+pandas
+scipy
+torch
+torchvision
+timm
+tqdm
+open-clip-torch
+wandb
+zennit-crp
+pytorch-grad-cam
+Pillow

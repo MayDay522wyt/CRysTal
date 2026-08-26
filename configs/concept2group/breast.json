@@ -1,0 +1,34 @@
+{
+    "oval shape": "shape",
+    "round shape": "shape",
+    "irregular shape": "shape",
+    "regular shape": "shape",
+
+    "taller than wide shape": "orientation",
+    "wider than tall shape": "orientation",
+
+    "well-defined margin": "margin",
+    "indistinct margin": "margin",
+    "smooth margin": "margin",
+    "irregular margin": "margin",
+    "microlobulated margin": "margin",
+    "lobulated margin": "margin",
+    "spiculated margin": "margin",
+    "angular margin": "margin",
+
+    "heterogeneous echo pattern": "echo",
+    "homogeneous echo pattern": "echo",
+
+    "cystic component": "component",
+    "solid component": "component",
+    "mixed component": "component",
+
+    "posterior enhancement": "posterior",
+    "posterior shadowing": "posterior",
+    "no posterior features": "posterior",
+
+    "microcalcifications": "calcification",
+    "macrocalcifications": "calcification",
+    "no calcification": "calcification",
+    "calcification":"calcification"
+  }
