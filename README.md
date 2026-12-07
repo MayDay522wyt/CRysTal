@@ -76,3 +76,13 @@ The profiling output records the command-line parameters, inferred run context, 
 - Use explicit random seeds for neuron explanation runs.
 - Keep generated outputs outside Git; the supplied `.gitignore` covers the default output paths.
 - Report both supporting and non-supporting experimental results; explanatory correlations are not causal effects.
+
+## Derm7pt current-result reproduction
+
+See [the Derm7pt reproduction package](reproducibility/derm7pt/README.md) for archived fitting/evaluation code, exact current-figure run definitions, artifact requirements, and interpretation limits. Recompute the current figure means and sample standard deviations without additional dependencies:
+
+```bash
+python reproducibility/derm7pt/reproduce_summary.py
+```
+
+This check reproduces summaries from saved run observations; full fitting requires separately supplied frozen features, weights and annotations. The current figure uses the clinical auxiliary CRysTal variant and mixed historical/corrected evaluation batches, as documented in the package.
