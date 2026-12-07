@@ -1,0 +1,24 @@
+concept,fit_group,tendency
+atypical pigment network,pigment network,1
+typical pigment network,pigment network,-1
+no pigment network,pigment network,-1
+irregular streaks,streaks,1
+regular streaks,streaks,-1
+no streaks,streaks,-1
+diffuse irregular pigmentation,pigmentation,1
+focal irregular pigmentation,pigmentation,1
+diffuse regular pigmentation,pigmentation,-1
+focal regular pigmentation,pigmentation,-1
+no pigmentation,pigmentation,-1
+blue regression areas,regression structures,1
+white regression areas,regression structures,1
+mixed regression areas,regression structures,1
+no regression,regression structures,-1
+irregular dots/globules,dots and globules,1
+regular dots/globules,dots and globules,-1
+no dots/globules,dots and globules,-1
+blue-white veil,blue-whitish veil,1
+no blue-white veil,blue-whitish veil,-1
+atypical vessels,vascular structures,1
+regular vessels,vascular structures,-1
+no vessels,vascular structures,-1

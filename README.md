@@ -70,19 +70,13 @@ PYTHONPATH=src python src/CRysTal_profiling.py \
 
 The profiling output records the command-line parameters, inferred run context, sample and concept counts, timestamp, and Git revision in `args.json`. For formal experiments, archive the dataset version/checksum and random seed alongside this metadata.
 
-## Reproducibility and data policy
+## Data and outputs
 
 - Raw datasets and model checkpoints are not included and should remain read-only.
 - Use explicit random seeds for neuron explanation runs.
 - Keep generated outputs outside Git; the supplied `.gitignore` covers the default output paths.
 - Report both supporting and non-supporting experimental results; explanatory correlations are not causal effects.
 
-## Derm7pt current-result reproduction
+## Derm7pt
 
-See [the Derm7pt reproduction package](reproducibility/derm7pt/README.md) for archived fitting/evaluation code, exact current-figure run definitions, artifact requirements, and interpretation limits. Recompute the current figure means and sample standard deviations without additional dependencies:
-
-```bash
-python reproducibility/derm7pt/reproduce_summary.py
-```
-
-This check reproduces summaries from saved run observations; full fitting requires separately supplied frozen features, weights and annotations. The current figure uses the clinical auxiliary CRysTal variant and mixed historical/corrected evaluation batches, as documented in the package.
+The [Derm7pt experiment](experiments/derm7pt/) contains the fitting and evaluation code for the six CRysTal runs reported in Figure 7.
