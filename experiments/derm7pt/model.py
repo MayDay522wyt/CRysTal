@@ -112,13 +112,13 @@ def patient_draw(patient_ids,seed):
     return counts[idx].astype(float),fold[idx],dict(zip(unique,counts.tolist())),dict(zip(unique,fold.tolist()))
 
 
-def prepare_three(x,y,weights,folds,groups):
+def prepare_categories(x,y,weights,folds,groups):
     flat=[j for ix in groups.values() for j in ix]
     if sorted(flat)!=list(range(x.shape[1])) or len(flat)!=len(set(flat)): raise ContractError('Groups must partition every concept')
     if not np.isfinite(x).all() or not np.isfinite(y).all(): raise ContractError('Nonfinite fitting data')
     used=weights>0;x=x[used];y=y[used];weights=weights[used];folds=folds[used]
     if set(folds)!=set(range(5)): raise ContractError('Need exactly five patient folds')
-    plan=dict(x=x,y=y,weights=weights,groups=groups,joint=prepare_regression(x,y,weights),category_plans={})
+    plan=dict(x=x,y=y,weights=weights,category_plans={})
     for name,ix in groups.items():
         category=dict(full=prepare_regression(x[:,ix],y,weights),folds=[])
         for f in range(5):
@@ -143,24 +143,6 @@ def case_statistics(scores,labels,groups,tendencies):
     return dict(feature=hit,truth=truth,pred=pred,top=top,neutral=neutral)
 
 
-def performance(stats,weights=None):
-    n,g=stats['feature'].shape;w=np.ones(n) if weights is None else np.asarray(weights)
-    feature=stats['feature'];valid=np.isfinite(feature);den=(valid*w[:,None]).sum(0)
-    per=np.divide((np.nan_to_num(feature)*w[:,None]).sum(0),den,out=np.full(g,np.nan),where=den>0)
-    y=stats['truth'];p=stats['pred'];v=np.isfinite(y);ww=w[:,None]*v;y=np.nan_to_num(y)
-    tp=(ww*y*p).sum(0);tn=(ww*(1-y)*(1-p)).sum(0);fp=(ww*(1-y)*p).sum(0);fn=(ww*y*(1-p)).sum(0)
-    total=tp+tn+fp+fn
-    with np.errstate(divide='ignore',invalid='ignore'):
-        acc=(tp+tn)/total
-        f1=np.divide(2*tp,2*tp+fp+fn,out=np.zeros(g),where=(2*tp+fp+fn)>0)
-        md=np.sqrt((tp+fp)*(tp+fn)*(tn+fp)*(tn+fn))
-        mcc=np.divide(tp*tn-fp*fn,md,out=np.zeros(g),where=md>0)
-    f1[total==0]=np.nan;mcc[total==0]=np.nan
-    # np.mean intentionally makes missing categories unavailable, never drops them.
-    return dict(macro_feature=float(np.mean(per)),micro_feature=float((np.nan_to_num(feature)*w[:,None]).sum()/den.sum()) if den.sum() else np.nan,
-                macro_tendency=float(np.mean(acc)),macro_F1=float(np.mean(f1)),macro_MCC=float(np.mean(mcc)))
-
-
 def fusion_statistics(q,y,weight):
     weight=weight/weight.sum()
     mean_y=np.average(y,axis=0,weights=weight)
@@ -172,45 +154,43 @@ def fusion_statistics(q,y,weight):
     return dict(gram=gram,cross=cross,mean_y=mean_y,response_sd=sd,mean_q=mean_q)
 
 
-def make_mapping(category_weights,category_bias,alpha,stats):
-    weights=np.einsum('gck,gk->ck',category_weights,alpha)
-    weights[weights/stats['response_sd'][None,:]<=1e-8]=0
-    fusion_bias=stats['mean_y']-np.sum(stats['mean_q']*alpha,axis=0)
-    intercept=fusion_bias+np.sum(category_bias*alpha,axis=0)
-    return dict(weights=weights,intercept=intercept,fusion=alpha,fusion_intercept=fusion_bias)
+def concept_weights(category_weights, fusion, response_sd):
+    weights = np.einsum('gck,gk->ck', category_weights, fusion)
+    weights[weights / response_sd[None, :] <= 1e-8] = 0
+    return weights
 
 
-def ranking_design(x,r,weights,folds,fw,alpha,groups,tendencies,keep):
-    g=len(groups);k=r.shape[1];records=[];scale=[];counts=[]
-    for j,(name,members) in enumerate(groups.items()):
-        members=np.asarray(members);available=members[keep[members]];phi=[];feature_weight=[];tendency_weight=[]
-        feature_cases=0.;tendency_cases=0.;excluded=0
-        for i in range(len(x)):
-            positive=members[x[i,members]>.5]
-            assert len(positive)==1,'Derm7pt training categories must be one-hot'
-            true=int(positive[0])
-            if not keep[true]:excluded+=1;continue
-            opponents=available[available!=true]
-            if not len(opponents):continue
-            opposite=opponents[np.asarray(tendencies)[opponents]!=tendencies[true]]
-            feature_cases+=weights[i]
-            if len(opposite):tendency_cases+=weights[i]
-            for other in opponents:
-                value=r[i]*(fw[folds[i],j,true]-fw[folds[i],j,other])
-                phi.append(value)
-                feature_weight.append(weights[i]/len(opponents))
-                tendency_weight.append(weights[i]/len(opposite) if other in opposite else 0.)
-        matrix=np.asarray(phi).reshape(-1,k);wf=np.asarray(feature_weight);wt=np.asarray(tendency_weight)
-        wf=wf/(feature_cases*g) if feature_cases else wf
-        wt=wt/(tendency_cases*g) if tendency_cases else wt
-        baseline=matrix@alpha[j] if len(matrix) else np.array([])
-        rms=np.sqrt(np.sum(wf*baseline**2)/wf.sum()) if wf.sum()>0 else 0.
-        rms=float(rms) if rms>1e-8 else 1.
-        records.append((matrix/rms,wf,wt));scale.append(rms)
-        counts.append(dict(category=name,pairs=len(matrix),feature_case_weight=feature_cases,
-            tendency_case_weight=tendency_cases,excluded_true_concept_active_cases=excluded,margin_RMS=rms))
-    maximum=max(len(v[0]) for v in records)
-    design=np.zeros((g,maximum,k));pw=np.zeros((2,g,maximum))
-    for j,(matrix,wf,wt) in enumerate(records):
-        design[j,:len(matrix)]=matrix;pw[0,j,:len(matrix)]=wt;pw[1,j,:len(matrix)]=wf
-    return design,pw,np.asarray(scale),counts
+def feature_ranking_design(labels, relevance, weights, folds, fold_weights, fusion, groups):
+    records = []
+    for j, members in enumerate(groups.values()):
+        pairs = []
+        pair_weights = []
+        case_weight = 0.0
+        for i, label in enumerate(labels):
+            true = members[np.argmax(label[members])]
+            alternatives = members[members != true]
+            if not len(alternatives):
+                continue
+            case_weight += weights[i]
+            for other in alternatives:
+                difference = fold_weights[folds[i], j, true] - fold_weights[folds[i], j, other]
+                pairs.append(relevance[i] * difference)
+                pair_weights.append(weights[i] / len(alternatives))
+
+        matrix = np.asarray(pairs).reshape(-1, relevance.shape[1])
+        pair_weights = np.asarray(pair_weights)
+        if case_weight:
+            pair_weights /= case_weight * len(groups)
+            margins = matrix @ fusion[j]
+            rms = np.sqrt(np.sum(pair_weights * margins ** 2) / pair_weights.sum())
+            if rms > 1e-8:
+                matrix = matrix / rms
+        records.append((matrix, pair_weights))
+
+    max_pairs = max(len(matrix) for matrix, _ in records)
+    features = np.zeros((len(groups), max_pairs, relevance.shape[1]))
+    normalized_weights = np.zeros((len(groups), max_pairs))
+    for j, (matrix, pair_weights) in enumerate(records):
+        features[j, :len(matrix)] = matrix
+        normalized_weights[j, :len(matrix)] = pair_weights
+    return features, normalized_weights

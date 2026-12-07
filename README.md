@@ -79,4 +79,4 @@ The profiling output records the command-line parameters, inferred run context, 
 
 ## Derm7pt
 
-The [Derm7pt experiment](experiments/derm7pt/) contains the fitting and evaluation code for the six CRysTal runs reported in Figure 7.
+The [Derm7pt experiment](experiments/derm7pt/) contains the fitting and evaluation code for the first CRysTal run included in Figure 7.

@@ -1,6 +1,6 @@
 # Derm7pt
 
-Fit and evaluate the six CRysTal runs reported in Figure 7. The script fits the concept mappings from frozen ResNet-50 layer4 activations and signed layerwise relevance propagation (LRP) scores, selects the ranking parameters on the tuning split, and reports the four test metrics for each run, their mean, and sample standard deviation.
+Fit and evaluate the first CRysTal run included in the Derm7pt analysis in Fig. 7. The script fits concept mappings from frozen ResNet-50 layer4 activations and signed layerwise relevance propagation (LRP) scores. Test metrics are written to `metrics.csv`.
 
 From the repository root, install the experiment dependencies in a Python 3.9 environment and run:
 
@@ -13,4 +13,4 @@ python experiments/derm7pt/run.py \
   --output results/derm7pt
 ```
 
-Provide the frozen NPZ with arrays `image_id`, `activations`, and `relevance`, the split manifest with `image_id`, `patient_id`, and `split` columns, and the corrected one-hot annotations with `image_id` and the concept columns listed in `concepts.csv`. Use `--device cpu` to run without CUDA.
+Provide the frozen NPZ with arrays `image_id`, `activations`, and `relevance`, the training and test manifest with `image_id`, `patient_id`, and `split` columns, and the corrected one-hot annotations with `image_id` and the concept columns listed in `concepts.csv`. Use `--device cpu` to run without CUDA.

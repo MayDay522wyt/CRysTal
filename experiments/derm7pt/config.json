@@ -1,9 +1,9 @@
 {
-  "seeds": [202611060, 202611061, 202611062, 202611063, 202611064, 202611065],
-  "split_sizes": {"train": 413, "tune": 203, "test": 395},
+  "seed": 202611060,
+  "split_sizes": {"train": 413, "test": 395},
   "feature_width": 2048,
   "category_penalty": 0.001,
-  "ranking_penalties": [0.001, 0.01, 0.1, 1.0, 10.0],
+  "ranking_penalty": 10.0,
   "fusion_anchor": 0.01,
   "fusion_kkt_tolerance": 0.00003
 }
