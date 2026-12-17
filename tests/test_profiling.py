@@ -19,6 +19,35 @@ with patch.dict(sys.modules, adapters):
     import CRysTal_profiling as profile
 
 
+class FusionTest(unittest.TestCase):
+    def test_l1_shrinks_only_within_group_coefficients(self):
+        # For a centered unit-variance predictor, the stage-one optimum is
+        # w = 1 - l1/2. Unpenalized fusion recovers the inverse scale.
+        x = torch.tensor([[-1.], [1.]]).repeat(8, 1)
+        for penalty in (0., 1.):
+            with self.subTest(l1=penalty):
+                result = fit.fit_groups_and_meta(
+                    0, x, x, torch.arange(8), torch.arange(8, 16),
+                    {"group": [0]}, "cpu", l1=penalty,
+                )
+                w = result[1]["group"].item()
+                alpha = result[4][0]
+                self.assertAlmostEqual(w, 1. - penalty / 2, delta=0.002)
+                self.assertAlmostEqual(alpha * w, 1., delta=0.002)
+
+    def test_signed_group_still_has_nonnegative_fusion(self):
+        # Opposite slopes on the two splits would favor a negative alpha.
+        x = torch.tensor([[-1.], [1.]]).repeat(8, 1)
+        y = x.clone()
+        y[:8] *= -1
+        result = fit.fit_groups_and_meta(
+            0, x, y, torch.arange(8), torch.arange(8, 16),
+            {"group": [0]}, "cpu", allow_negative=True,
+        )
+        self.assertLess(result[1]["group"].item(), 0.)
+        self.assertGreaterEqual(result[4][0], 0.)
+
+
 class ProfileTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

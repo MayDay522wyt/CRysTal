@@ -62,7 +62,7 @@ def parse_arguments():
 
     # 组内拟合（L1）的超参
     p.add_argument('--l1', type=float, default=1e-3,
-                   help='L1 正则系数：nonneg 时等价于对 w 求和；允许负权时为 |w| 的和')
+                   help='仅用于第一阶段组内权重的 L1 系数（默认 0.001）；第二阶段不加正则项')
     p.add_argument('--steps', type=int, default=400)
 
     # Group→Greedy 的预筛选
@@ -80,7 +80,7 @@ def parse_arguments():
 
     # <<< 新增：是否允许负权重 >>>
     p.add_argument('--allow_negative', action='store_true',
-                   help='默认非负；加入该开关后组内/组级线性允许负权重，并使用 |w| 的 L1 正则；候选筛选按 |w| 排序/阈值')
+                   help='允许第一阶段组内权重带符号，候选筛选按 |w| 排序；第二阶段融合系数始终非负')
     p.add_argument('--split_seed', '--seed', dest='split_seed', type=int, default=0, help='构造 train/val 划分的随机种子')
     p.add_argument('--split_name', type=str, default=None, help='自定义划分名（若为空则使用 seed）')
     p.add_argument('--global_seed', type=int, default=2025, help='torch/np/python 随机种子')
@@ -257,13 +257,12 @@ def fit_groups_and_meta(n_id, Z, A, train_ids, val_ids, groups_full, device, l1=
 
     P_val = torch.tensor(np.stack(pred_val_cols, axis=1), dtype=torch.float32, device=device)  # [Nva, G]
     yv    = y_va.view(-1,1).to(device)
-    meta  = _Linear1D(in_features=P_val.shape[1], nonneg=nonneg).to(device)
-    opt   = torch.optim.Adam(meta.parameters(), lr=5e-2)
+    # Stage 2 fits the group predictions by MSE alone. Softplus constrains
+    # the fusion coefficients, while the intercept remains unconstrained.
+    meta = _Linear1D(in_features=P_val.shape[1], nonneg=True).to(device)
+    opt = torch.optim.Adam(meta.parameters(), lr=5e-2)
     for _ in range(200):
-        ŷ = meta(P_val)
-        reg = meta.w.sum() if nonneg else meta.w.abs().sum()
-        #loss = F.mse_loss(ŷ, yv) + 1e-3 * reg
-        loss = F.mse_loss(ŷ, yv) + l1 * reg
+        loss = F.mse_loss(meta(P_val), yv)
         opt.zero_grad(); loss.backward(); opt.step()
     with torch.no_grad():
         val_corr_meta = _corr(meta(P_val), yv)
@@ -502,6 +501,7 @@ def _wandb_init_if_needed(args):
             "batch_size": args.batch_size,
             # method hparams
             "l1": args.l1,
+            "fusion_objective": "disabled" if args.disable_meta else "nonnegative_mse",
             "steps": args.steps,
             "run_both": args.run_both,
             "preselect_topk": args.preselect_topk,
@@ -576,8 +576,11 @@ def main():
     SAVE_EVERY = max(1, int(args.save_every))
     processed = 0
 
-    print(f"==> Running with allow_negative = {args.allow_negative} "
+    print(f"==> Within-group allow_negative = {args.allow_negative} "
           f"({'signed' if args.allow_negative else 'nonneg'})")
+
+    if not args.disable_meta:
+        print("==> Fusion uses non-negative weights and MSE without regularization")
 
     for n_id, neuron_global in enumerate(range(args.start_neuron, end_neuron_global)):
         print(f"Neuron: {neuron_global}")

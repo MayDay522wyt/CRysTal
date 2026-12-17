@@ -53,7 +53,14 @@ PYTHONPATH=src python src/explain_neuron_hier.py \
 
 The default breast concept-group and exclusive-pair files are repository-relative. Other datasets can provide their own JSON files with `--group_mapping` and `--exclusive_pairs`.
 
-The reference fitter uses mean squared error plus an L1 penalty in both stages. It fits group regressions on the training split and estimates fusion coefficients on a separate split. The shared `--l1` coefficient defaults to 0.001. Intercepts are unpenalized.
+The reference fitter learns a separate mapping for each neuron in two stages.
+
+1. **Within-group regression.** Fit each group on the training split by minimizing mean squared error (MSE) plus an L1 penalty on the concept weights. The `--l1` coefficient defaults to 0.001 and applies only to this stage.
+2. **Group fusion.** Use the fitted group predictions on a separate split as inputs. Minimize MSE with non-negative fusion coefficients and a free intercept. Fusion has no regularization term or sum-to-one constraint.
+
+Both stages use Adam and leave intercepts unpenalized. Non-negative weights use Softplus. The `--allow_negative` option permits signed within-group coefficients only. The `--disable_meta` ablation skips fusion fitting and sets all group coefficients to one.
+
+Earlier versions applied L1 in both stages. To use the new objective, refit the mapping in a new output directory. Profiling an existing mapping keeps its original coefficients.
 
 ## Model-level profiles
 
