@@ -280,14 +280,15 @@ def explain_group_only(n_id, neuron_global, Z, A, train_ids, val_ids, concept_te
      alpha, b0, val_corr_meta, val_corr_g) = fit_groups_and_meta(
         n_id, Z, A, train_ids, val_ids, groups_full, args.device, args.l1, args.steps, allow_negative=args.allow_negative, disable_meta=args.disable_meta
     )
+    # Keep every fitted column in design-matrix order before ranking for display.
+    concept_vector = [0.0] * len(concept_text)
     concept_scores = []
     for gi, g in enumerate(group_names):
-        cols = groups_full[g]
-        if len(cols) == 0: continue
-        wg = Wg[g].numpy()  # 可能为正或负
-        for j, col in enumerate(cols):
-            sc = float(alpha[gi] * wg[j])  # 可以是正或负
-            concept_scores.append((col, sc))
+        wg = Wg[g].numpy()
+        for j, col in enumerate(groups_full[g]):
+            concept_vector[col] = float(alpha[gi]) * float(wg[j])
+            # Preserve the original float32 ordering and values in the display CSV.
+            concept_scores.append((col, float(alpha[gi] * wg[j])))
 
     # 选择前 K：按 |score| 排序，但保留符号
     K = args.max_length
@@ -297,7 +298,7 @@ def explain_group_only(n_id, neuron_global, Z, A, train_ids, val_ids, concept_te
     while len(top_ws) < K:
         top_cols.append(None); top_ws.append(0.0)
 
-    # === 新增 per_group_top：按 |w| 取组内 top
+    # Display summary only. Case profiles use the full signed vector above.
     TOPK_EACH = 5
     per_group_top = {}
     for gi, g in enumerate(group_names):
@@ -318,6 +319,8 @@ def explain_group_only(n_id, neuron_global, Z, A, train_ids, val_ids, concept_te
         "neuron": int(neuron_global),
         "group_alpha": {g: float(alpha[i]) for i, g in enumerate(group_names)},
         "group_val_corr": {g: float(val_corr_g[g]) for g in group_names},
+        "concept_names": list(concept_text),
+        "concept_vector": concept_vector,
         "per_group_top": per_group_top
     }
 

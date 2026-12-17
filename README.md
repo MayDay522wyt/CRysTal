@@ -53,17 +53,23 @@ PYTHONPATH=src python src/explain_neuron_hier.py \
 
 The default breast concept-group and exclusive-pair files are repository-relative. Other datasets can provide their own JSON files with `--group_mapping` and `--exclusive_pairs`.
 
+The reference fitter uses mean squared error plus an L1 penalty in both stages. It fits group regressions on the training split and estimates fusion coefficients on a separate split. The shared `--l1` coefficient defaults to 0.001. Intercepts are unpenalized.
+
 ## Model-level profiles
 
-Use the neuron-level CSV or hierarchical JSON as `--label-path`:
+Use the same classifier checkpoint, layer and preprocessing as in neuron fitting. The default case-level signal is signed relevance for the predicted class. Pass `--mode activation` to use activations instead. Neuron fitting still targets the frozen model's responses.
+
+For case-level reconstruction, pass `group_reports_all.json` to `--label-path`. Each neuron stores `concept_names` and `concept_vector` in matching design-matrix order. The vector contains every fitted coefficient (group coefficient times within-group weight), including zeros, signed values and any configured derived features. It excludes intercepts and features removed before fitting. Profiling uses all entries without normalization and sums their products with the neuron signals.
+
+The `per_group_top` field (up to five entries per group) and the group CSV (`--max_length` entries) are display summaries. Changing their length does not truncate the full vector. Legacy JSON still loads with a warning. Regenerate the mapping if weights were omitted, since a summary cannot restore them. LE CSV inputs remain supported.
 
 ```bash
 PYTHONPATH=src python src/CRysTal_profiling.py \
   --label-path results/neuron_explanations/group_reports_all.json \
-  --dataset-name imagenet_val \
-  --target-model resnet50 \
-  --target-layer fc \
-  --mode activation \
+  --dataset-name breast_9_all \
+  --target-model breast_vit_base_9 \
+  --target-layer 'blocks[11].mlp.act' \
+  --mode relevance \
   --device cuda \
   --out_dir results/model_profile
 ```

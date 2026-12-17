@@ -11,6 +11,7 @@ import os
 import re
 import json
 import argparse
+import warnings
 import datetime
 import hashlib
 import subprocess
@@ -43,11 +44,11 @@ def parse_args():
     parser.add_argument('--target-model', type=str, default='resnet50')
     parser.add_argument('--target-layer', type=str, default='fc',
                         help="单层名（例如 'resnet.layer4' 或 'fc'）")
-    # parser.add_argument('--mode', type=str, default="activation", choices=["activation", "relevance"])
     parser.add_argument(
         '--mode',
         type=str,
-        default="activation",
+        default="relevance",
+        help="Case-level neuron signal (default: relevance for the predicted class).",
         choices=["activation", "relevance", "activation_cam", "gradient", "gradact"]
     )
     parser.add_argument('--sample-size', type=int, default=None)
@@ -280,11 +281,11 @@ def parse_ctx_from_label_path(label_path: str) -> dict:
 # =========================
 def extract_posterior_description(
     description_file: str,
-    top_n: int = 4,
+    top_n: Optional[int] = None,
     source: str = "auto",              # "auto" | "csv" | "json"
     csv_use_abs: bool = False,         # CSV 的 posterior 是否取 abs(weight/similarity)
     json_rule: str = "prod",           # "prod" (alpha*w) | "absprod" (|alpha*w|)
-    renorm: str = "per_neuron_l1",     # "none" | "per_neuron_l1"
+    renorm: str = "none",     # "none" | "per_neuron_l1"
     renorm_abs: bool = True,           # L1 归一化用 |posterior|
     csv_layer: str = None,             # ★ 新增：长表 CSV 时可按 layer 过滤
 ) -> pd.DataFrame:
@@ -342,9 +343,9 @@ def _csv_layer_name_aliases(csv_layer: str):
 
 def _extract_from_csv(
     csv_path: Path,
-    top_n: int = 4,
+    top_n: Optional[int] = None,
     use_abs: bool = False,
-    renorm: str = "per_neuron_l1",
+    renorm: str = "none",
     renorm_abs: bool = True,
     csv_layer: str = None,                 # ★ 新增
 ) -> pd.DataFrame:
@@ -446,31 +447,6 @@ def _extract_from_csv(
     return out
 
 
-# def _extract_from_crystal_json(json_path: Path, rule: str) -> pd.DataFrame:
-#     """
-#     CRysTal 的分级 JSON：
-#     - posterior = alpha[group] * w_in_group（或绝对值）
-#     - 全部保留；(unit, description) 汇总相加
-#     """
-#     data = json.loads(Path(json_path).read_text(encoding="utf-8"))
-#     rows: List[Tuple[int, str, float]] = []
-#     for item in data:
-#         u = int(item["neuron"])
-#         alpha = item.get("group_alpha", {}) or {}
-#         per_group_top = item.get("per_group_top", {}) or {}
-#         for g, items in per_group_top.items():
-#             a = float(alpha.get(g, 0.0))
-#             for it in items:
-#                 desc = str(it["concept"])
-#                 w = float(it["w_in_group"])
-#                 s = a * w if rule == "prod" else abs(a * w)
-#                 rows.append((u, desc, s))
-
-#     out = pd.DataFrame(rows, columns=["unit", "description", "posterior"])
-#     if out.empty:
-#         return out
-#     out = out.groupby(["unit", "description"], as_index=False)["posterior"].sum()
-#     return out
 def _extract_from_crystal_json(
     json_path: Path,
     top_n: int = None,          # 允许与 CSV 分支同参：Top-N 截断；None 表示不截断
@@ -487,24 +463,40 @@ def _extract_from_crystal_json(
     data = json.loads(Path(json_path).read_text(encoding="utf-8"))
 
     rows: List[Tuple[int, str, float]] = []
+    legacy = False
     for item in data:
         u = int(item["neuron"])
+        if "concept_vector" in item or "concept_names" in item:
+            names, weights = item.get("concept_names"), item.get("concept_vector")
+            if not isinstance(names, list) or not isinstance(weights, list) or len(names) != len(weights):
+                raise ValueError(f"Invalid full concept vector for neuron {u}")
+            # Already fused. Do not apply alpha again or add the display summary.
+            for name, weight in zip(names, weights):
+                w = float(weight)
+                rows.append((u, str(name), abs(w) if rule == "absprod" else w))
+            continue
+
+        legacy = True
         alpha = item.get("group_alpha", {}) or {}
-        per_group_top = item.get("per_group_top", {}) or {}
-        for g, items in per_group_top.items():
+        for g, items in (item.get("per_group_top") or {}).items():
             a = float(alpha.get(g, 0.0))
             for it in items:
-                desc = str(it["concept"])
-                w = float(it["w_in_group"])
-                s = a * w if rule == "prod" else abs(a * w)
-                rows.append((u, desc, s))
+                w = a * float(it["w_in_group"])
+                rows.append((u, str(it["concept"]), abs(w) if rule == "absprod" else w))
+
+    if legacy:
+        warnings.warn(
+            "Legacy CRysTal JSON contains only per_group_top for some neurons. "
+            "Omitted weights cannot be recovered. Regenerate the mapping for full profiles.",
+            UserWarning, stacklevel=2,
+        )
 
     out = pd.DataFrame(rows, columns=["unit", "description", "posterior"])
     if out.empty:
         return out
 
     # 合并相同 (unit, description)
-    out = out.groupby(["unit", "description"], as_index=False)["posterior"].sum()
+    out = out.groupby(["unit", "description"], as_index=False, sort=False)["posterior"].sum()
 
     # 可选：每个 neuron 取 |posterior| Top-N
     if top_n is not None:
