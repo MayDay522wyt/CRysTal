@@ -10,3 +10,4 @@ wandb
 zennit-crp
 pytorch-grad-cam
 Pillow
+matplotlib

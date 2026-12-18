@@ -5,9 +5,26 @@ CRysTal provides hierarchical concept explanations at two complementary levels:
 - `src/explain_neuron_hier.py`: fits group-aware concept explanations for individual neurons.
 - `src/CRysTal_profiling.py`: aggregates neuron explanations into concept-level profiles for a complete model.
 
+## Quick start on CPU
+
+Try the [self-contained demo](demo/README.md) from the repository root with
+synthetic inputs. Install its dependencies once, then run the script.
+
+```bash
+python -m pip install -r demo/requirements.txt
+python demo/run_demo.py
+```
+
+The demo fits three neuron mappings and scores 11 concepts for four held-out
+cases. See `demo/results/` for the JSON mapping, CSV scores and
+[example plot](demo/expected_results/explanation.png). Run
+`python demo/run_demo.py --check` to compare with the bundled numeric results.
+No private adapters, patient data or model downloads are needed for the demo.
+
 ## Repository layout
 
 ```text
+demo/                    CPU demo, synthetic inputs and reference outputs
 configs/                 Concept-group and mutually exclusive concept definitions
 src/explain_neuron_hier.py
 src/CRysTal_profiling.py
@@ -15,9 +32,9 @@ src/hier_utils.py        Hierarchical grouping utilities
 External adapters         See “Project integration” below
 ```
 
-Generated data, checkpoints, activations, profiles, and experiment logs are intentionally excluded from version control. Dataset locations and model checkpoint locations are environment-specific and should be configured in `src/data_utils.py` before running an experiment.
+Private datasets, model checkpoints and real-data activation caches are excluded from version control. Dataset locations and model checkpoint locations are environment-specific and should be configured in `src/data_utils.py` before running an experiment.
 
-## Installation
+## Installation for real-data experiments
 
 Create an isolated Python environment, then install the dependencies:
 
@@ -29,7 +46,7 @@ The two entry points intentionally do not publish private datasets, checkpoints,
 
 ## Project integration
 
-Before running, place compatible project adapters on `PYTHONPATH`:
+For real-data experiments, place compatible project adapters on `PYTHONPATH`:
 
 - `data_utils.py`, `linear_explanation.py`, and `utils.py` for neuron-level explanations;
 - `data_utils.py` and `stat_collect_util.py` for model-level profiling.

@@ -4,30 +4,9 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
-from tqdm import tqdm
 
-import data_utils
-import linear_explanation as LE   # 只用 get_onehot_labels / get_target_acts / greedy_search
 import hier_utils as HU
-import utils
 import time
-
-try:
-    import data_utils_brecahad  # noqa: F401
-    import linear_explanation_brecahad  # noqa: F401
-except Exception as _brecahad_hook_error:
-    print(f"[warn] BreCaHAD hooks not loaded: {_brecahad_hook_error}")
-
-
-# ======================
-# W&B (optional)
-# ======================
-try:
-    import wandb
-    _WANDB_AVAILABLE = True
-except Exception:
-    wandb = None
-    _WANDB_AVAILABLE = False
 
 # ======================
 # 1) Args（极简）
@@ -114,6 +93,7 @@ def set_global_seed(seed: int):
 # 2) 数据加载与分组
 # ======================
 def load_concepts_and_targets(args):
+    import linear_explanation as LE
     if args.mode == "siglip":
         concept_set = args.concept_set or f'data/concept_sets/combined_concepts_{args.dataset_name.split("_")[0]}.txt'
         Z = LE.get_clip_feats(clip_name=args.clip_name, dataset_name=args.dataset_name,
@@ -370,6 +350,7 @@ def explain_group_then_greedy(n_id, neuron_global, Z, A, train_ids, val_ids,
 
     # 说明：LE.greedy_search 内部是否支持负权，取决于你的实现；
     # 一般线性最小二乘/相关性提升可得到带符号的权重，这里不强加非负约束。
+    import linear_explanation as LE
     concepts, best_weight, best_bias, best_corr = LE.greedy_search(
         Z_tr, Z_va, y_tr, y_va, top_concepts_row,
         device=args.device, max_length=args.max_length, tolerance=args.tolerance,
@@ -390,6 +371,8 @@ def _build_row(info, neuron_global, concept_text, args, layer):
     返回：(row_dict, 非零长度, 公式字符串)
     不落盘，只构造一行，方便批量写入。
     """
+    import utils
+
     row = {"layer": layer, "unit": neuron_global,
            "val correlation": float(info.get("val_corr", 0.0)),
            "bias": float(info.get("bias", 0.0))}
@@ -468,9 +451,12 @@ def _make_wandb_run_name(args):
 
 
 def _wandb_init_if_needed(args):
+    global wandb
     if not args.wandb:
         return None
-    if not _WANDB_AVAILABLE:
+    try:
+        import wandb
+    except ImportError:
         print("⚠️ --wandb is set but wandb is not installed. Run: pip install wandb")
         return None
 
@@ -533,6 +519,13 @@ def _wandb_init_if_needed(args):
 # ======================
 def main():
     args = parse_arguments()
+    import data_utils
+    try:
+        import data_utils_brecahad  # noqa: F401
+        import linear_explanation_brecahad  # noqa: F401
+    except Exception as _brecahad_hook_error:
+        print(f"[warn] BreCaHAD hooks not loaded: {_brecahad_hook_error}")
+
     os.makedirs(args.result_dir, exist_ok=True)
     if args.mode == 'label' and args.group_whiten:
         print("⚠️ one-hot 下无需组内白化：已自动忽略 --group_whiten")

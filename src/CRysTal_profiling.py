@@ -17,20 +17,9 @@ import hashlib
 import subprocess
 from pathlib import Path
 from typing import Optional, List, Tuple
-from pytorch_grad_cam.activations_and_gradients import ActivationsAndGradients
 import numpy as np
 import pandas as pd
 import torch
-
-from zennit.canonizers import SequentialMergeBatchNorm
-from zennit.composites import EpsilonPlusFlat
-from crp.concepts import ChannelConcept
-from crp.attribution import CondAttribution
-
-# 你环境中的工具模块（保持与原工程一致）
-import data_utils
-from stat_collect_util import CustomFeatureVisualization
-
 
 # =========================
 # 1) 参数
@@ -171,6 +160,7 @@ def compute_signal_matrix_aag(
     """
     返回: torch.FloatTensor [N, C] (CPU)
     """
+    from pytorch_grad_cam.activations_and_gradients import ActivationsAndGradients
     from torch.utils.data import DataLoader
 
     model = model.to(device).eval()
@@ -582,7 +572,27 @@ class ReplaceTargetsDataset(Dataset):
 # =========================
 # 3) 主流程：载入模型/数据 -> 计算激活 -> 概念加权聚合 -> 保存
 # =========================
+def aggregate_concept_scores(signals, posterior_df):
+    """Sum signed neuron signals times their concept weights, in mapping order."""
+    scores = {}
+    for concept, block in posterior_df.groupby("description", sort=False):
+        units = block["unit"].astype(int).tolist()
+        weights = torch.as_tensor(block["posterior"].to_numpy(), device=signals.device,
+                                  dtype=signals.dtype)
+        scores[concept] = (signals[:, units] @ weights).detach().cpu().numpy()
+    return pd.DataFrame(scores, index=range(signals.shape[0]))
+
+
 def main(args):
+    from zennit.canonizers import SequentialMergeBatchNorm
+    from zennit.composites import EpsilonPlusFlat
+    from crp.concepts import ChannelConcept
+    from crp.attribution import CondAttribution
+
+    # 你环境中的工具模块（保持与原工程一致）
+    import data_utils
+    from stat_collect_util import CustomFeatureVisualization
+
     # 设备
     # if args.device == 'cuda':
     #     torch.cuda.set_device(args.device_id)
@@ -713,28 +723,8 @@ def main(args):
     if posterior_df.empty:
         raise RuntimeError("标注读取为空，请检查 --label-path 与文件内容。")
 
-    # === 概念聚合：每个概念对所有神经元权重（posterior）加权求和样本响应 ===
-    unique_desc = posterior_df["description"].unique()
     num_samples = activations.shape[0]
-    result_df = pd.DataFrame(0.0, index=range(num_samples), columns=unique_desc)
-
-    # 构建概念->[(unit, posterior)] 映射
-    concept_to_u_w = {
-        desc: posterior_df.loc[posterior_df["description"] == desc, ["unit", "posterior"]].values.tolist()
-        for desc in unique_desc
-    }
-
-    # 逐概念求加权和
-    for desc, uw_list in concept_to_u_w.items():
-        if len(uw_list) == 0:
-            continue
-        unit_indices = [int(u) for u, _ in uw_list]
-        weights = torch.tensor([float(w) for _, w in uw_list], dtype=torch.float32, device=device)  # [n_units_for_desc]
-        # gather activations: [samples, len(unit_indices)]
-        act_sub = activations[:, unit_indices]
-        # weighted sum -> [samples]
-        score = torch.matmul(act_sub, weights)
-        result_df[desc] = score.detach().cpu().numpy()
+    result_df = aggregate_concept_scores(activations, posterior_df)
 
     # 附加图像名列（若 dataset 有 imgs）
     try:

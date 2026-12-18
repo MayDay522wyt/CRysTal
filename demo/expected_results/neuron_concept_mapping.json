@@ -1,0 +1,263 @@
+[
+  {
+    "neuron": 0,
+    "group_alpha": {
+      "margin": 0.637068510055542,
+      "shape": 0.6808679699897766,
+      "echo": 0.5771159529685974
+    },
+    "group_val_corr": {
+      "margin": 0.580461948798574,
+      "shape": 0.6142314905031323,
+      "echo": 0.5339722287579126
+    },
+    "concept_names": [
+      "well-defined margin",
+      "indistinct margin",
+      "angular margin",
+      "lobulated margin",
+      "spiculated margin",
+      "smooth margin",
+      "oval shape",
+      "round shape",
+      "irregular shape",
+      "heterogeneous echo pattern",
+      "homogeneous echo pattern"
+    ],
+    "concept_vector": [
+      0.21521825816153495,
+      0.43887850521774396,
+      0.5957070933072544,
+      0.3773055651204231,
+      0.9852803507279759,
+      0.24695409122454492,
+      0.30600148988748366,
+      0.37769070453461495,
+      0.9588977208305991,
+      0.7093431182612022,
+      0.27516972609120316
+    ],
+    "per_group_top": {
+      "margin": [
+        {
+          "concept": "spiculated margin",
+          "w_in_group": 1.5465846061706543
+        },
+        {
+          "concept": "angular margin",
+          "w_in_group": 0.9350754022598267
+        },
+        {
+          "concept": "indistinct margin",
+          "w_in_group": 0.6889031529426575
+        },
+        {
+          "concept": "lobulated margin",
+          "w_in_group": 0.5922527313232422
+        },
+        {
+          "concept": "smooth margin",
+          "w_in_group": 0.3876413404941559
+        }
+      ],
+      "shape": [
+        {
+          "concept": "irregular shape",
+          "w_in_group": 1.4083460569381714
+        },
+        {
+          "concept": "round shape",
+          "w_in_group": 0.5547194480895996
+        },
+        {
+          "concept": "oval shape",
+          "w_in_group": 0.449428528547287
+        }
+      ],
+      "echo": [
+        {
+          "concept": "heterogeneous echo pattern",
+          "w_in_group": 1.2291171550750732
+        },
+        {
+          "concept": "homogeneous echo pattern",
+          "w_in_group": 0.47680145502090454
+        }
+      ]
+    }
+  },
+  {
+    "neuron": 1,
+    "group_alpha": {
+      "margin": 0.6662267446517944,
+      "shape": 0.5406222343444824,
+      "echo": 0.5748878121376038
+    },
+    "group_val_corr": {
+      "margin": 0.637192082547927,
+      "shape": 0.5288565412190152,
+      "echo": 0.5595351081270098
+    },
+    "concept_names": [
+      "well-defined margin",
+      "indistinct margin",
+      "angular margin",
+      "lobulated margin",
+      "spiculated margin",
+      "smooth margin",
+      "oval shape",
+      "round shape",
+      "irregular shape",
+      "heterogeneous echo pattern",
+      "homogeneous echo pattern"
+    ],
+    "concept_vector": [
+      1.0257223087484135,
+      0.35500600734913235,
+      0.2904850592027586,
+      0.417975239389925,
+      0.2648675867713557,
+      0.7872825209221901,
+      0.7234410030667959,
+      0.42455032726269337,
+      0.2637769129983383,
+      0.29713062556915304,
+      0.7267659602386871
+    ],
+    "per_group_top": {
+      "margin": [
+        {
+          "concept": "well-defined margin",
+          "w_in_group": 1.5395994186401367
+        },
+        {
+          "concept": "smooth margin",
+          "w_in_group": 1.1817035675048828
+        },
+        {
+          "concept": "lobulated margin",
+          "w_in_group": 0.6273768544197083
+        },
+        {
+          "concept": "indistinct margin",
+          "w_in_group": 0.5328606367111206
+        },
+        {
+          "concept": "angular margin",
+          "w_in_group": 0.4360153079032898
+        }
+      ],
+      "shape": [
+        {
+          "concept": "oval shape",
+          "w_in_group": 1.3381636142730713
+        },
+        {
+          "concept": "round shape",
+          "w_in_group": 0.7852994203567505
+        },
+        {
+          "concept": "irregular shape",
+          "w_in_group": 0.4879135489463806
+        }
+      ],
+      "echo": [
+        {
+          "concept": "homogeneous echo pattern",
+          "w_in_group": 1.2641874551773071
+        },
+        {
+          "concept": "heterogeneous echo pattern",
+          "w_in_group": 0.5168497562408447
+        }
+      ]
+    }
+  },
+  {
+    "neuron": 2,
+    "group_alpha": {
+      "margin": 0.6891774535179138,
+      "shape": 0.7338769435882568,
+      "echo": 0.4458732604980469
+    },
+    "group_val_corr": {
+      "margin": 0.6274807634165115,
+      "shape": 0.6661769377449166,
+      "echo": 0.4021615133157956
+    },
+    "concept_names": [
+      "well-defined margin",
+      "indistinct margin",
+      "angular margin",
+      "lobulated margin",
+      "spiculated margin",
+      "smooth margin",
+      "oval shape",
+      "round shape",
+      "irregular shape",
+      "heterogeneous echo pattern",
+      "homogeneous echo pattern"
+    ],
+    "concept_vector": [
+      0.272995645983519,
+      0.4382393715496029,
+      0.9554049563133589,
+      0.47135569437230274,
+      0.31411003370095614,
+      0.22799647449934035,
+      0.29869330021412566,
+      0.9197238454309513,
+      0.3793897234270247,
+      0.45776910267022686,
+      0.2555250891502965
+    ],
+    "per_group_top": {
+      "margin": [
+        {
+          "concept": "angular margin",
+          "w_in_group": 1.3862974643707275
+        },
+        {
+          "concept": "lobulated margin",
+          "w_in_group": 0.683939516544342
+        },
+        {
+          "concept": "indistinct margin",
+          "w_in_group": 0.6358875632286072
+        },
+        {
+          "concept": "spiculated margin",
+          "w_in_group": 0.45577526092529297
+        },
+        {
+          "concept": "well-defined margin",
+          "w_in_group": 0.39611807465553284
+        }
+      ],
+      "shape": [
+        {
+          "concept": "round shape",
+          "w_in_group": 1.2532398700714111
+        },
+        {
+          "concept": "irregular shape",
+          "w_in_group": 0.5169664025306702
+        },
+        {
+          "concept": "oval shape",
+          "w_in_group": 0.4070073366165161
+        }
+      ],
+      "echo": [
+        {
+          "concept": "heterogeneous echo pattern",
+          "w_in_group": 1.0266798734664917
+        },
+        {
+          "concept": "homogeneous echo pattern",
+          "w_in_group": 0.573089063167572
+        }
+      ]
+    }
+  }
+]

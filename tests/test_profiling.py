@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -12,11 +12,8 @@ import pandas as pd
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-adapters = {k: ModuleType(k) for k in ("data_utils", "linear_explanation", "utils", "stat_collect_util")}
-adapters["stat_collect_util"].CustomFeatureVisualization = Mock()
-with patch.dict(sys.modules, adapters):
-    import explain_neuron_hier as fit
-    import CRysTal_profiling as profile
+import explain_neuron_hier as fit
+import CRysTal_profiling as profile
 
 
 class FusionTest(unittest.TestCase):
@@ -115,8 +112,13 @@ class ProfileTest(unittest.TestCase):
             argv = ["profile", "--device", "cpu", "--label-path", str(self.path), "--out_dir", str(out)]
             if mode:
                 argv.extend(["--mode", mode])
-            with patch.object(sys, "argv", argv), patch.object(profile, "data_utils", data), \
-                    patch.object(profile, "CustomFeatureVisualization", return_value=fv), \
+            adapters = {
+                "data_utils": data,
+                "stat_collect_util": SimpleNamespace(CustomFeatureVisualization=Mock(return_value=fv)),
+                "zennit.canonizers": Mock(), "zennit.composites": Mock(),
+                "crp.concepts": Mock(), "crp.attribution": Mock(),
+            }
+            with patch.object(sys, "argv", argv), patch.dict(sys.modules, adapters), \
                     patch.object(profile, "get_predicted_targets", return_value=[0, 1]):
                 args = profile.parse_args()
                 profile.main(args)
