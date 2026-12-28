@@ -1,0 +1,16 @@
+case_id,group,concept,signed_score,tendency,conflict,normalized_abs_weight,rcf_contribution
+example-01,margin,spiculated margin,3.288654327392578,1,False,0.36752764247714664,0.0
+example-01,shape,irregular shape,3.232125759124756,1,False,0.3612102222317196,0.0
+example-01,echo,heterogeneous echo pattern,2.4272661209106445,1,False,0.27126213529113374,0.0
+example-02,margin,well-defined margin,3.144624948501587,-1,False,0.4230843539136668,0.0
+example-02,shape,oval shape,2.1270694732666016,-1,False,0.2861803326515297,0.0
+example-02,echo,homogeneous echo pattern,2.1609249114990234,-1,False,0.2907353134348036,0.0
+example-03,margin,spiculated margin,1.9477534294128418,1,False,0.3541301252119771,0.0
+example-03,shape,irregular shape,1.9746243953704834,1,False,0.3590156607194232,0.0
+example-03,echo,heterogeneous echo pattern,1.5777287483215332,1,False,0.2868542140685997,0.0
+example-04,margin,spiculated margin,2.119915008544922,1,False,0.372240837959358,0.0
+example-04,shape,irregular shape,2.0861823558807373,1,False,0.3663176425276096,0.0
+example-04,echo,heterogeneous echo pattern,1.4889118671417236,1,False,0.2614415195130324,0.0
+example-03-n0-off,margin,angular margin,0.8474560976028442,1,False,0.4663832778256274,0.0
+example-03-n0-off,shape,round shape,0.6951199769973755,-1,True,0.38254764379079575,0.38254764379079575
+example-03-n0-off,echo,heterogeneous echo pattern,0.27450472116470337,1,False,0.15106907838357686,0.0

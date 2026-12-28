@@ -1,0 +1,28 @@
+category,descriptor,tendency
+Margin,Well-defined margin,-1
+Margin,Smooth margin,-1
+Margin,Indistinct margin,1
+Margin,Irregular margin,1
+Margin,Microlobulated margin,1
+Margin,Lobulated margin,1
+Margin,Spiculated margin,1
+Margin,Angular margin,1
+Orientation,Wider than tall shape,-1
+Orientation,Taller than wide shape,1
+Shape,Oval shape,-1
+Shape,Round shape,-1
+Shape,Regular shape,-1
+Shape,Irregular shape,1
+Echogenicity,Homogeneous echo pattern,-1
+Echogenicity,Heterogeneous echo pattern,1
+Echogenicity,Anechoic appearance,0
+Echogenicity,Hyperechoic appearance,0
+Echogenicity,Hypoechoic appearance,0
+Echogenicity,Isoechoic appearance,0
+Calcification,No calcification,-1
+Calcification,Microcalcifications,1
+Calcification,Macrocalcifications,1
+Calcification,Calcification (unspecified),0
+Posterior Features,No posterior features,-1
+Posterior Features,Posterior enhancement,-1
+Posterior Features,Posterior shadowing,1

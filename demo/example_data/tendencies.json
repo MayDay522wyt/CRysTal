@@ -1,0 +1,13 @@
+{
+  "well-defined margin": -1,
+  "indistinct margin": 1,
+  "angular margin": 1,
+  "lobulated margin": 1,
+  "spiculated margin": 1,
+  "smooth margin": -1,
+  "oval shape": -1,
+  "round shape": -1,
+  "irregular shape": 1,
+  "heterogeneous echo pattern": 1,
+  "homogeneous echo pattern": -1
+}

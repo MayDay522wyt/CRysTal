@@ -1,0 +1,6 @@
+case_id,y_pred,prediction,conflict_weight,total_weight,rcf
+example-01,1,malignant,0.0,8.948046207427979,0.0
+example-02,0,benign,0.0,7.432619333267212,0.0
+example-03,1,malignant,0.0,5.500106573104858,0.0
+example-04,1,malignant,0.0,5.695009231567383,0.0
+example-03-n0-off,1,malignant,0.6951199769973755,1.817080795764923,0.38254764379079575
