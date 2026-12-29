@@ -2,6 +2,9 @@
 import numpy as np
 import pandas as pd
 
+# Positive denominator offset for the demo, in the same units as the scores.
+RCF_EPSILON = 1e-6
+
 
 def reasoning_conflict(scores, predictions, groups, tendencies):
     """Return a per-case summary and the dominant evidence from each group.
@@ -38,8 +41,9 @@ def reasoning_conflict(scores, predictions, groups, tendencies):
                                  signed_score=float(row[concept]), tendency=sign,
                                  conflict=sign == -(2 * pred - 1)))
         total = sum(abs(item["signed_score"]) for item in selected)
+        denominator = total + RCF_EPSILON
         for item in selected:
-            weight = abs(item["signed_score"]) / total if total else 0.0
+            weight = abs(item["signed_score"]) / denominator
             item["normalized_abs_weight"] = weight
             item["rcf_contribution"] = weight if item["conflict"] else 0.0
         evidence.extend(selected)

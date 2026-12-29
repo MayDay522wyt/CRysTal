@@ -357,9 +357,8 @@ def explain_group_then_greedy(n_id, neuron_global, Z, A, train_ids, val_ids,
                               concept_text, groups_full, args, internals):
     # Restrict only the optional readout. Full profiles remain unchanged.
     candidates = []
-    for j, group in enumerate(internals["group_names"]):
-        weights = internals["Wg"][group].cpu().numpy() * internals["alpha"][j]
-        strength = np.abs(weights)
+    for group in internals["group_names"]:
+        strength = np.abs(internals["Wg"][group].detach().cpu().numpy())
         for i in np.argsort(-strength, kind="stable")[:max(1, args.preselect_topk)]:
             if strength[i] >= args.preselect_threshold:
                 candidates.append((float(strength[i]), groups_full[group][i]))

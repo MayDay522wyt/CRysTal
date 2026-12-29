@@ -48,7 +48,8 @@ intervention on one synthetic case. The original inputs and 44 scores are unchan
 
 The toy classifier predicts malignant in both scenarios. After the intervention,
 the dominant shape changes from irregular to round. Only the round shape opposes
-the prediction. Its share is **0.69512 / (0.84746 + 0.69512 + 0.27450) = 38.25%**.
+the prediction. With rounded scores, its share is
+**0.69512 / (0.84746 + 0.69512 + 0.27450 + 0.000001) ≈ 38.25%**.
 The CSV stores RCF on a 0–1 scale. A larger score means more conflict. It does
 not estimate the probability of an error. These examples have no diagnostic
 ground truth for evaluating error detection or computing RCF-AUC.
@@ -62,10 +63,14 @@ ground truth for evaluating error detection or computing RCF-AUC.
    prediction is coded as 0 for benign and 1 for malignant. A group conflicts
    when its tendency equals `-(2 * y_pred - 1)`. The sign of the concept score
    alone does not determine conflict.
-3. Weight each selected concept by its absolute score divided by the sum of
-   all selected magnitudes. Add the weights of conflicting groups to obtain
-   RCF. Neutral concepts contribute only to the denominator. If all magnitudes
-   are zero, the scorer returns zero weights and RCF = 0.
+3. Sum the selected magnitudes into `total_weight`, including neutral evidence.
+   Sum only the opposing magnitudes into `conflict_weight`. Both fields retain
+   their raw values. The demo uses `RCF_EPSILON = 1e-6` as a numerical example.
+   Add it once per case to form the shared denominator `total_weight + ε`.
+4. Divide each selected magnitude by that denominator. Sum the contributions
+   from conflicting groups to obtain `RCF = conflict_weight / (total_weight + ε)`.
+   There is no second normalization. Zero evidence gives zero RCF. If all
+   evidence conflicts and the total equals ε, RCF is 0.5.
 
 ## Check the results
 
@@ -75,13 +80,14 @@ python demo/run_demo.py --check
 
 This reruns the fit, reloads the saved JSON and checks the fusion coefficients,
 complete concept vectors, forward selection, evaluation, case scores, predictions, RCF and group evidence
-against the bundled reference (absolute and relative tolerances `1e-4`). It
-prints `PASS` on success and exits with an error on a mismatch. Plot rendering
+against the bundled reference (absolute and relative tolerances `1e-4`).
+It separately verifies the RCF weights, contributions and ratios within both
+sets of CSVs (absolute tolerance `1e-15`, relative tolerance `1e-13`).
+It prints `PASS` on success and exits with an error on a mismatch. Plot rendering
 can vary across systems, so the check compares the data behind both plots.
 The reference environment uses Python 3.9.17,
 PyTorch 1.13.0, NumPy 1.25.1, pandas 2.0.3 and Matplotlib 3.9.4.
-The RCF references used Python 3.9.18, PyTorch 1.13.0, NumPy 1.26.2,
-pandas 2.1.3 and Matplotlib 3.8.2.
+The RCF reference values are calculated from the stored signed scores.
 
 | Case | Highest scoring concept | Score |
 | --- | --- | ---: |
@@ -125,8 +131,11 @@ The four original cases give 12 evaluable case-category pairs. The highest
 signed concept matches the reference in 9 of 12 pairs. The direction matches
 in 10 of 12. Pooled MCC is 0.6831 and F1 is 0.8750. The additional intervention
 is used only for RCF. There is no independent diagnostic ground truth.
-The greedy readout selects 4, 4 and 3 terms for the three neurons. Neither
-selection nor the evidence ranking changes the full mapping.
+The compact readout ranks candidates by absolute unscaled within-group
+weight, applies a threshold of zero and keeps at most two per group. Three
+groups yield at most six candidates, below the default limit of ten terms.
+Forward selection retains 4, 4 and 3 terms for the three neurons. All 11
+concepts remain in each full fused vector used for case scoring.
 
 ## Synthetic data provenance
 

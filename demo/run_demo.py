@@ -22,7 +22,7 @@ from lrp import linear_lrp
 from CRysTal_profiling import aggregate_concept_scores, extract_posterior_description
 from generate_example import toy_classifier, toy_head
 from plot_rcf import rcf_figure
-from rcf import reasoning_conflict
+from rcf import RCF_EPSILON, reasoning_conflict
 
 INPUTS = HERE / "example_data"
 EXPECTED = HERE / "expected_results"
@@ -135,6 +135,20 @@ def check_results(output):
     for filename in (SCORES, RCF_SCORES, RCF_EVIDENCE, GREEDY, METRICS):
         pd.testing.assert_frame_equal(pd.read_csv(output / filename), pd.read_csv(EXPECTED / filename),
                                       check_exact=False, **tolerance)
+    # Cross-environment fit tolerances are too large to detect a missing epsilon.
+    # Check each set of CSVs against its own signed scores at float64 precision.
+    for folder in (output, EXPECTED):
+        summary = pd.read_csv(folder / RCF_SCORES, index_col="case_id", float_precision="round_trip")
+        detail = pd.read_csv(folder / RCF_EVIDENCE, float_precision="round_trip")
+        denominator = summary.total_weight + RCF_EPSILON
+        weights = detail.signed_score.abs() / detail.case_id.map(denominator)
+        contributions = weights.where(detail.conflict, 0.)
+        strict = dict(atol=1e-15, rtol=1e-13)
+        np.testing.assert_allclose(detail.normalized_abs_weight, weights, **strict)
+        np.testing.assert_allclose(detail.rcf_contribution, contributions, **strict)
+        np.testing.assert_allclose(summary.rcf, summary.conflict_weight / denominator, **strict)
+        np.testing.assert_allclose(summary.rcf, contributions.groupby(detail.case_id).sum().loc[summary.index],
+                                   **strict)
     print("PASS: full mappings, greedy selection, scores, metrics and RCF match the reference.")
 
 
@@ -151,7 +165,7 @@ def main():
     table, x, activations, relevance, names, groups, train = load_inputs()
     fusion = torch.from_numpy(np.flatnonzero(table.split == "fusion"))
     test = np.flatnonzero(table.split == "test")
-    opts = parse_arguments(["--device", "cpu", "--max_length", str(len(names))])
+    opts = parse_arguments(["--device", "cpu"])
     print(f"CPU | {len(train)} train | {len(fusion)} fusion | {len(test)} test")
     reports, greedy_rows = [], []
     for i in range(activations.shape[1]):

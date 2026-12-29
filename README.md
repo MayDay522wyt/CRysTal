@@ -115,8 +115,12 @@ both group and fusion biases. It is excluded from evidence aggregation.
 The group CSV shows the largest absolute fused coefficients. The
 `per_group_top` field is a display summary of up to five terms per group.
 
-`--run_both` also runs [greedy forward selection](src/greedy.py). The default
-candidate pool takes up to two concepts per group by absolute fused weight.
+`--run_both` also runs [greedy forward selection](src/greedy.py). Candidate
+selection uses the absolute **unscaled within-group weight** `|w[j,c]|` for
+the per-group ranking, threshold and ordering across groups. By default,
+each group contributes up to two candidates, the threshold is zero and the
+compact readout contains at most ten concepts. Fusion coefficients affect
+the full mapping only. Equal strengths across groups follow column order.
 At each step signed least squares with an intercept is fitted on training
 rows for each possible addition. The candidate with the best positive
 validation Pearson correlation is selected. Subsequent steps require an
@@ -170,9 +174,12 @@ reference order. Use finite scores and explicit zero/one annotations.
   AUROC uses the maximum malignant score minus the maximum benign score,
   with absent directions contributing zero. Undefined metrics are blank and
   excluded from macro means. `decisions.csv` records each case and group.
-- For RCF, supply `case_id,y_pred` with binary predictions. The denominator
-  sums absolute dominant scores including neutral evidence. Only opposing
-  tendencies enter the numerator. Zero total evidence returns zero.
+- For RCF, supply `case_id,y_pred` with binary predictions. Select the highest
+  signed score per group, then take its magnitude. The sum of all selected
+  magnitudes, including neutral evidence, is `total_weight`. Only opposing
+  evidence enters `conflict_weight`. The [scorer](src/rcf.py) computes
+  `RCF = conflict_weight / (total_weight + ε)`. The demo uses ε = `1e-6`
+  once per case. Zero total evidence returns zero.
   An optional binary diagnosis column `y_true` additionally produces
   `risk.csv` with AUROC for detecting classification errors.
 - [Neuron metrics](src/neuron_metrics.py) expose `neuron_quality` for ability,
