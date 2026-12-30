@@ -99,6 +99,12 @@ class DemoTest(unittest.TestCase):
             for report in reports:
                 self.assertEqual(len(report["concept_names"]), 11)
                 self.assertEqual(len(report["concept_vector"]), 11)
+                self.assertEqual(len(report["within_group_vector"]), 11)
+                self.assertAlmostEqual(report["diversity"], 1.)
+                for group, cols in select.call_args_list[report["neuron"]].args[7].items():
+                    raw = np.array(report["within_group_vector"])[cols]
+                    fused = np.array(report["concept_vector"])[cols]
+                    np.testing.assert_allclose(fused, raw * report["group_alpha"][group], **STRICT)
             greedy = pd.read_csv(Path(work) / run_demo.GREEDY)
             self.assertEqual(greedy.groupby("neuron").size().tolist(), [4, 4, 3])
 

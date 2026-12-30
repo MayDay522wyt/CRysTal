@@ -127,7 +127,9 @@ def check_results(output):
     for row, ref in zip(actual, expected):
         if row["neuron"] != ref["neuron"] or row["concept_names"] != ref["concept_names"]:
             raise ValueError("Neuron or concept order changed.")
-        np.testing.assert_allclose(row["concept_vector"], ref["concept_vector"], **tolerance)
+        for field in ("concept_vector", "within_group_vector"):
+            np.testing.assert_allclose(row[field], ref[field], **tolerance)
+        np.testing.assert_allclose(row["diversity"], ref["diversity"], rtol=0, atol=1e-12)
         for group, weight in ref["group_alpha"].items():
             np.testing.assert_allclose(row["group_alpha"][group], weight, **tolerance)
         for field in ("response_intercept", "fusion_bias", "validation_correlation"):
@@ -149,7 +151,7 @@ def check_results(output):
         np.testing.assert_allclose(summary.rcf, summary.conflict_weight / denominator, **strict)
         np.testing.assert_allclose(summary.rcf, contributions.groupby(detail.case_id).sum().loc[summary.index],
                                    **strict)
-    print("PASS: full mappings, greedy selection, scores, metrics and RCF match the reference.")
+    print("PASS: full mappings, Diversity, greedy selection, scores, metrics and RCF match the reference.")
 
 
 def main():
@@ -172,6 +174,7 @@ def main():
         inputs = (i, i, x, activations, train, fusion, names, groups, opts)
         full = explain_group_only(*inputs)
         reports.append(full["report"])
+        print(f"Neuron {i} | Diversity {full['report']['diversity']:.3f}")
         greedy = explain_group_then_greedy(*inputs, full["internals"])
         if greedy:
             for rank, (col, weight, corr) in enumerate(zip(

@@ -19,7 +19,7 @@ python demo/run_demo.py --check
 The [offline demo](demo/README.md) fits 3 neurons on 72 synthetic training
 rows and 36 fusion rows. It scores 11 concepts on 4 held-out cases, checks
 linear-head LRP against the supplied arrays, runs optional forward selection
-and computes agreement and RCF. Silencing one neuron in a copy of
+and computes neuron Diversity, case-level agreement and RCF. Silencing one neuron in a copy of
 `example-03` leaves the prediction unchanged and raises RCF from 0% to 38.25%.
 
 [Concept scores](demo/expected_results/explanation.png) ·
@@ -90,11 +90,12 @@ array of frozen activations shaped **cases × neurons** in exactly the same
 row order. Use `train` and `fusion` for the disjoint alignment splits. Any
 `test` rows are removed before fitting. Prepare subject-disjoint splits upstream.
 
-Only `train` rows determine which descriptors can be fitted. The CSV fitter
-lists and drops all-zero and all-one columns before constructing
-groups. Variation in `fusion` or `test` cannot qualify a descriptor. If no
-descriptor varies, fitting stops. The exported `concept_names` and
-`concept_vector` contain only retained columns, in matching order.
+Only `train` rows determine which binary descriptors can be fitted. Before
+grouping or constructing optional pairs, the fitter requires at least 10
+positive training rows and a sample standard deviation of at least `1e-5`
+per descriptor. This excludes all-zero and all-one columns. Rows in `fusion`
+or `test` cannot qualify a descriptor. Fitting stops if none qualify.
+The exported `concept_names` give the column order of both weight vectors.
 Excluded descriptors cannot enter the greedy readout, case ranking or RCF.
 Keep their labels in the evaluation reference so that eligible cases still
 count.
@@ -108,9 +109,9 @@ count.
 The fitter uses Adam for 400 within-group steps and 200 fusion steps.
 Softplus constrains the coefficients to be nonnegative.
 
-The JSON contains the complete vector in concept order, fusion coefficients,
-intercepts and validation correlations. For concept c in group g the fused
-coefficient is `W[j,c] = alpha[j,g] * w[j,g,c]`. The response intercept includes
+The JSON stores all first-stage coefficients `w[j,g,c]` in `within_group_vector`.
+For concept c in group g, `concept_vector` stores the fused coefficient
+`W[j,c] = alpha[j,g] * w[j,g,c]`. The response intercept includes
 both group and fusion biases. It is excluded from evidence aggregation.
 The group CSV shows the largest absolute fused coefficients. The
 `per_group_top` field is a display summary of up to five terms per group.
@@ -185,8 +186,26 @@ reference order. Use finite scores and explicit zero/one annotations.
 - [Neuron metrics](src/neuron_metrics.py) expose `neuron_quality` for ability,
   alignment, coverage, diversity and Hoyer sparsity, and `topk_reliability`
   for consistency, redundancy and conflict across repeated runs. Pass
-  unscaled greedy coefficients for diversity and explicit evaluation pairs
-  for conflict. Absent terms should have weight zero.
+  explicit evaluation pairs for conflict.
+
+### Neuron Diversity
+
+Each neuron report includes `diversity`, calculated from the complete
+`within_group_vector` before multiplication by the group fusion coefficients.
+It is independent of the optional compact readout and the five-term display limit.
+
+- `D_top` is the fraction of groups represented among up to 10 nonzero
+  coefficients ranked by absolute magnitude. Input order breaks ties.
+- For each group, `q[g]` is the sum of its positive coefficients over **all**
+  retained concepts, including the top-ranked ones. `D_tail` is the fraction
+  of groups with `q[g] / (max(q) + 1e-12) >= 0.05`.
+- `Diversity = 0.7 * D_top + 0.3 * D_tail`. Both fractions use the number
+  of groups in the fitted design.
+
+For `neuron_quality`, pass fused vectors as `weights` and the first-stage
+vectors as `within_group_weights`. Both are neuron-by-concept DataFrames
+with matching IDs. Omitting the first-stage matrix yields `NaN` for
+Diversity. The other four metrics use the fused weights.
 
 ## Use and permissions
 

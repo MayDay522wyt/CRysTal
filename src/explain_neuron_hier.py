@@ -9,6 +9,7 @@ import torch.nn.functional as F
 import hier_utils as HU
 from clinical import BREAST_GROUPS, breast_vocabulary, canonical_names
 from greedy import forward_selection
+from neuron_metrics import within_group_diversity
 
 # ======================
 # 1) Args（极简）
@@ -100,6 +101,11 @@ def set_global_seed(seed: int):
 # ======================
 # 2) 数据加载与分组
 # ======================
+def _supported_labels(train):
+    """Screen original binary descriptors before constructing any pair features."""
+    return ((train > 0.5).sum(dim=0) >= 10) & (train.float().std(dim=0) >= 1e-5)
+
+
 def load_concepts_and_targets(args, train_ids):
     import linear_explanation as LE
     if args.mode == "siglip":
@@ -118,13 +124,9 @@ def load_concepts_and_targets(args, train_ids):
                            start_neuron=args.start_neuron, end_neuron=args.end_neuron,
                            pool_mode=args.pool_mode)
 
-    # The legacy adapter has additional support thresholds. Estimate them
-    # on the same training rows as the portable design's constant check.
     train = Z[train_ids]
     if args.mode == "label":
-        # 至少 10 个正样本 + 最小方差
-        pos = (train > 0.5).sum(dim=0)
-        active_mask = (pos >= 10) & (torch.std(train, dim=0) >= 1e-5)
+        active_mask = _supported_labels(train)
     else:
         # SigLIP：保持原先的 top-5 均值 + 方差阈值
         concept_top5 = torch.mean(torch.topk(train, dim=0, k=min(5, len(train)))[0], dim=0)
@@ -171,13 +173,20 @@ def prepare_concept_design(Z, concept_text, args, train_ids=None):
     train = Z if train_ids is None else Z[train_ids]
     if len(train) < 2:
         raise ValueError("Provide at least two training rows for concept selection.")
-    keep = (train != train[0]).any(dim=0)
+    if args.mode == "label":
+        keep = _supported_labels(train)
+    else:
+        keep = (train != train[0]).any(dim=0)
     if not keep.any():
+        if args.mode == "label" and (train != train[0]).any():
+            raise ValueError("No training label has at least 10 positives and a standard deviation >= 1e-5.")
         raise ValueError("No concepts vary on the training split. Check the labels and split.")
     if not keep.all():
         mask = keep.tolist()
         excluded = [name for name, active in zip(concept_text, mask) if not active]
-        warnings.warn("Excluding concepts constant on the training split: " +
+        reason = ("fewer than 10 positives or standard deviation < 1e-5"
+                  if args.mode == "label" else "constant values")
+        warnings.warn(f"Excluding concepts on the training split ({reason}): " +
                       ", ".join(excluded), stacklevel=2)
         Z = Z[:, keep]
         concept_text = [name for name, active in zip(concept_text, mask) if active]
@@ -297,10 +306,12 @@ def explain_group_only(n_id, neuron_global, Z, A, train_ids, val_ids, concept_te
     )
     # Keep every fitted column in design-matrix order before ranking for display.
     concept_vector = [0.0] * len(concept_text)
+    within_group_vector = [0.0] * len(concept_text)
     concept_scores = []
     for gi, g in enumerate(group_names):
         wg = Wg[g].numpy()
         for j, col in enumerate(groups_full[g]):
+            within_group_vector[col] = float(wg[j])
             concept_vector[col] = float(alpha[gi]) * float(wg[j])
             # Preserve the original float32 ordering and values in the display CSV.
             concept_scores.append((col, float(alpha[gi] * wg[j])))
@@ -341,6 +352,8 @@ def explain_group_only(n_id, neuron_global, Z, A, train_ids, val_ids, concept_te
         "group_val_corr": {g: float(val_corr_g[g]) for g in group_names},
         "concept_names": list(concept_text),
         "concept_vector": concept_vector,
+        "within_group_vector": within_group_vector,
+        "diversity": within_group_diversity(within_group_vector, list(groups_full.values())),
         "per_group_top": per_group_top
     }
 

@@ -33,11 +33,20 @@ def _coverage(weights, blocks):
     return float((mass / (mass.max() + 1e-12) >= .05).mean())
 
 
-def neuron_quality(labels, responses, weights, groups, tendencies, *, greedy_weights=None):
+def within_group_diversity(coefficients, blocks):
+    """Score one complete pre-fusion vector. Blocks contain the column indices per group."""
+    raw = np.asarray(coefficients, dtype=float)
+    top = set(_ranked(raw, range(len(raw)), 10))
+    breadth = sum(not top.isdisjoint(cols) for cols in blocks) / len(blocks)
+    return .7 * breadth + .3 * _coverage(raw, blocks)
+
+
+def neuron_quality(labels, responses, weights, groups, tendencies, *, within_group_weights=None):
     """Inputs are case x concept, case x unit and unit x concept DataFrames.
 
-    Supply unscaled greedy coefficients (same shape, absent terms zero) to
-    enable diversity. Missing or undefined statistics are returned as NaN.
+    Use the fused coefficients for weights. For Diversity, supply the complete
+    first-stage coefficients before fusion as within_group_weights, with the
+    same neuron and concept IDs. Omitting them leaves Diversity undefined.
     """
     owner = _membership(groups)
     names = list(weights.columns)
@@ -49,7 +58,7 @@ def neuron_quality(labels, responses, weights, groups, tendencies, *, greedy_wei
     if not np.isin(x, [0, 1]).all():
         raise ValueError("Concept labels must be binary.")
     y = _align(responses, labels.index, weights.index)
-    greedy = None if greedy_weights is None else _align(greedy_weights, weights.index, names)
+    raw = None if within_group_weights is None else _align(within_group_weights, weights.index, names)
     blocks = [[names.index(c) for c in members] for members in groups.values()]
     malignant = [[i for i in block if tendencies[names[i]] == 1] for block in blocks]
     truth = [x[:, idx].any(axis=1) for idx in malignant]
@@ -60,11 +69,7 @@ def neuron_quality(labels, responses, weights, groups, tendencies, *, greedy_wei
         reconstructed = x @ coef
         alignment = (abs(np.corrcoef(reconstructed, y[:, i])[0, 1])
                      if np.ptp(reconstructed) and np.ptp(y[:, i]) else np.nan)
-        diversity = np.nan
-        if greedy is not None:
-            top = _ranked(greedy[i], names, 10)
-            breadth = len({owner[c] for c in top}) / len(groups)
-            diversity = .7 * breadth + .3 * _coverage(greedy[i], blocks)
+        diversity = np.nan if raw is None else within_group_diversity(raw[i], blocks)
         v = np.abs(coef[np.abs(coef) >= .01])
         sparsity = (float(len(v)) if len(v) < 2 else
                     (np.sqrt(len(v)) - v.sum() / np.linalg.norm(v)) / (np.sqrt(len(v)) - 1))

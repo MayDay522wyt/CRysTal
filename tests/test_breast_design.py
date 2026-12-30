@@ -27,12 +27,26 @@ class BreastDesignTest(unittest.TestCase):
         self.assertEqual(names, ["oval shape"])
         torch.testing.assert_close(z, x[:, :1])
 
+    def test_label_support_boundary_uses_only_training_rows(self):
+        x = torch.ones(16, 2)
+        x[:2, 0] = 0
+        x[:3, 1] = 0
+        names = ["oval shape", "round shape"]
+        with self.assertWarnsRegex(UserWarning, "round shape"):
+            result, labels, groups = prepare_concept_design(x, names, parse_arguments([]), torch.arange(12))
+        self.assertEqual(labels, ["oval shape"])
+        self.assertEqual(groups, {"shape": [0]})
+        torch.testing.assert_close(result, x[:, :1])
+        with self.assertRaisesRegex(ValueError, "at least 10 positives"):
+            prepare_concept_design(x[:, 1:], names[1:], parse_arguments([]), torch.arange(12))
+
     def test_only_training_variation_determines_the_design(self):
         names = ["hypoechoic appearance", "oval shape", "no calcification", "round shape"]
         # The fusion rows vary in the two columns that are constant on train.
         x = torch.tensor([[1., 0., 0., 0.], [0., 0., 1., 1.],
                           [0., 0., 1., 0.], [0., 1., 1., 0.]])
-        train = torch.tensor([1, 3])
+        x = x.repeat(10, 1)
+        train = torch.arange(1, len(x), 2)
         with self.assertWarnsRegex(UserWarning, "hypoechoic appearance, no calcification"):
             result, labels, groups = prepare_concept_design(x, names, parse_arguments([]), train)
         self.assertEqual(labels, ["oval shape", "round shape"])
@@ -49,9 +63,9 @@ class BreastDesignTest(unittest.TestCase):
         args = parse_arguments(["--exclusive_pairs", str(ROOT / "configs/exclusive_pairs/breast.json")])
         names = ["taller than wide shape", "wider than tall shape"]
         # Only the held-out row distinguishes sum from absolute difference.
-        x = torch.tensor([[1., 0.], [0., 1.], [0., 0.], [1., 1.]])
+        x = torch.cat([torch.eye(2).repeat(10, 1), torch.zeros(1, 2), torch.ones(1, 2)])
         with self.assertWarnsRegex(UserWarning, "Skipping pair"):
-            result, labels, groups = prepare_concept_design(x, names, args, torch.arange(3))
+            result, labels, groups = prepare_concept_design(x, names, args, torch.arange(21))
         self.assertEqual(groups, {"orientation": [0, 1]})
         self.assertEqual(labels, names)
         torch.testing.assert_close(result, x)
@@ -61,7 +75,7 @@ class BreastDesignTest(unittest.TestCase):
         self.assertIsNone(args.exclusive_pairs)
         mapping = json.loads(Path(args.group_mapping).read_text())
         names = list(mapping)
-        x = torch.eye(len(names))
+        x = torch.eye(len(names)).repeat(10, 1)
         design, labels, groups = prepare_concept_design(x, names, args)
         self.assertIs(design, x)
         self.assertEqual(labels, names)
@@ -105,7 +119,8 @@ class BreastDesignTest(unittest.TestCase):
             self.assertEqual(meta, {})
 
     def test_explicit_pairs_and_filtered_members(self):
-        args = parse_arguments(["--exclusive_pairs", str(ROOT / "configs/exclusive_pairs/breast.json")])
+        args = parse_arguments(["--mode", "siglip", "--exclusive_pairs",
+                                str(ROOT / "configs/exclusive_pairs/breast.json")])
         names = ["taller than wide shape", "wider than tall shape"]
         x = torch.tensor([[.25, .50], [.75, .25], [.25, .25]])
         result, labels, groups = prepare_concept_design(x, names, args)

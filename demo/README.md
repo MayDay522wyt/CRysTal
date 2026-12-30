@@ -26,7 +26,7 @@ The bundled reference files stay in [expected_results](expected_results/).
 
 | File | Contents |
 | --- | --- |
-| [neuron_concept_mapping.json](expected_results/neuron_concept_mapping.json) | Group fusion coefficients, group correlations, full fused weights and a short display summary for each neuron |
+| [neuron_concept_mapping.json](expected_results/neuron_concept_mapping.json) | Complete within-group and fused vectors, Diversity, fusion coefficients, group correlations and a short display summary for each neuron |
 | [concept_scores.csv](expected_results/concept_scores.csv) | One row per held-out case, with 11 signed scores in input column order |
 | [explanation.png](expected_results/explanation.png) | All 11 scores for `example-04`, sorted from highest to lowest |
 | [greedy.csv](expected_results/greedy.csv) | Optional forward-selection order, final coefficients and validation correlation at each step |
@@ -79,7 +79,7 @@ python demo/run_demo.py --check
 ```
 
 This reruns the fit, reloads the saved JSON and checks the fusion coefficients,
-complete concept vectors, forward selection, evaluation, case scores, predictions, RCF and group evidence
+both full vectors, Diversity, forward selection, evaluation, case scores, predictions, RCF and group evidence
 against the bundled reference (absolute and relative tolerances `1e-4`).
 It separately verifies the RCF weights, contributions and ratios within both
 sets of CSVs (absolute tolerance `1e-15`, relative tolerance `1e-13`).
@@ -105,6 +105,9 @@ The RCF reference values are calculated from the stored signed scores.
    `.npy` files, each with shape `(112, 3)`. The demo uses the same default grouping and
    pair settings as the neuron-level command. Its 11 original concepts cover
    three of the six [breast groups](../configs/concept2group/breast.json).
+   The fitter requires at least 10 positives and a sample standard deviation
+   of at least `1e-5` on training rows alone. Each margin, shape and echo
+   descriptor has 12, 24 and 36 positives, respectively. All 11 qualify.
    No pair features are added.
 2. [explain_group_only](../src/explain_neuron_hier.py) fits each neuron using
    `activations.npy`. On 72 training rows it fits nonnegative within-group
@@ -114,9 +117,9 @@ The RCF reference values are calculated from the stored signed scores.
    from both fits. Concept combinations repeat across splits with independent
    activation noise.
 3. For neuron `j` and concept `c` in group `g`, the full mapping stores
-   `W[j,c] = alpha[j,g] * w[j,g,c]` in `concept_vector`. The six margin
-   concepts illustrate why `per_group_top`, which displays at most five
-   entries per group, is unsuitable for scoring.
+   `w[j,g,c]` in `within_group_vector` and `W[j,c] = alpha[j,g] * w[j,g,c]`
+   in `concept_vector`. The `per_group_top` summary displays only five of
+   the six margin concepts. Both full vectors retain all six.
 4. [CRysTal_profiling.py](../src/CRysTal_profiling.py) reads the mapping and
    aggregates signed neuron relevance computed by linear-head LRP-z.
    It checks this calculation against `relevance.npy`. The score for case
@@ -126,6 +129,12 @@ The RCF reference values are calculated from the stored signed scores.
    that concept. Scores are unnormalized and can differ from the input labels.
 
 ## Interpreting evaluation results
+
+For each neuron, [Diversity](../README.md#neuron-diversity) uses all 11
+first-stage weights before fusion. All three groups appear in the top 10
+and all three meet the 5% positive-weight threshold. Each neuron therefore
+has Diversity `0.7 × 3/3 + 0.3 × 3/3 = 1.000`. The demo prints these values
+and records them in `neuron_concept_mapping.json`.
 
 The four original cases give 12 evaluable case-category pairs. The highest
 signed concept matches the reference in 9 of 12 pairs. The direction matches

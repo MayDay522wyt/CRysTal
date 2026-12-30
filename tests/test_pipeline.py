@@ -34,25 +34,34 @@ class PublicPipelineTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
-    def test_constant_labels_are_never_prediction_candidates(self):
+    def test_constant_and_rare_labels_are_never_prediction_candidates(self):
         table = pd.read_csv(DEMO / "example_data/concepts.csv")
         names = table.columns[2:].tolist()
         absent, fixed = "hypoechoic appearance", "anechoic appearance"
         table[absent] = 0
         table[fixed] = (table.split == "train").astype(int)
+        rare = "isoechoic appearance"
+        table[rare] = (table.split != "train").astype(int)
+        table.loc[table.index[table.split == "train"][:9], rare] = 1
+        # Keep one descriptor exactly at the training threshold.
+        at_limit = "smooth margin"
+        positive = table.index[(table.split == "train") & (table[at_limit] == 1)]
+        table.loc[positive[10:], at_limit] = 0
+        self.assertEqual(table.loc[table.split == "train", at_limit].sum(), 10)
         table.to_csv(self.work / "labels.csv", index=False)
         result = self.command("explain_neuron_hier.py", "--device", "cpu", "--run_both",
                               "--concepts-csv", "labels.csv", "--save-dir", "fit",
                               "--activations-npy", DEMO / "example_data/activations.npy")
-        for name in (absent, fixed):
+        for name in (absent, fixed, rare):
             self.assertIn(name, result.stderr)
         path = self.work / "fit/group_reports_all.json"
         for report in json.loads(path.read_text()):
             self.assertEqual(report["concept_names"], names)
             self.assertEqual(len(report["concept_vector"]), len(names))
-            self.assertFalse({absent, fixed} & set(report["forward_selection"]["concepts"]))
+            self.assertEqual(len(report["within_group_vector"]), len(names))
+            self.assertFalse({absent, fixed, rare} & set(report["forward_selection"]["concepts"]))
         for file in (self.work / "fit").glob("*.csv"):
-            for name in (absent, fixed):
+            for name in (absent, fixed, rare):
                 self.assertNotIn(name, file.read_text())
 
         # A zero placeholder would outrank every supported concept here.

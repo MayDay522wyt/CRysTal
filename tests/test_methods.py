@@ -142,10 +142,44 @@ class NeuronQualityTest(unittest.TestCase):
         w = pd.DataFrame([[1., 0., 0.], [0., 0., 0.]], index=[2, 3], columns=list("abc"))
         response = pd.DataFrame({2: [1., 0., 1.], 3: [0., 0., 0.]})
         out = neuron_quality(labels, response, w, {"x": ["a", "b"], "y": ["c"]},
-                             {"a": 1, "b": -1, "c": 0}, greedy_weights=w)
+                             {"a": 1, "b": -1, "c": 0}, within_group_weights=w)
         np.testing.assert_allclose(out.loc[2], [1, 1, .5, .5, 1])
         self.assertTrue(np.isnan(out.loc[3, "alignment"]))
         self.assertEqual(out.loc[3, "sparsity"], 0)
+
+    def test_diversity_uses_full_prefusion_weights_including_tail_only_groups(self):
+        from neuron_metrics import neuron_quality
+        names = list("abcdefghijk")
+        groups = {i: names[i*2:i*2+2] for i in range(6)}
+        signs = dict.fromkeys(names, 0)
+        labels = pd.DataFrame(np.eye(11), columns=names)
+        responses = pd.DataFrame({0: np.arange(11)})
+        fused = pd.DataFrame([[1.] + [0.] * 10], columns=names)
+        raw = pd.DataFrame([[1.] * 10 + [.2]], columns=names)
+        params = (labels, responses, fused, groups, signs)
+        self.assertTrue(np.isnan(neuron_quality(*params).loc[0, "diversity"]))
+        scores = neuron_quality(*params, within_group_weights=raw[sorted(names, reverse=True)])
+        self.assertAlmostEqual(scores.loc[0, "coverage"], 1 / 6)
+        self.assertAlmostEqual(scores.loc[0, "diversity"], .7 * 5 / 6 + .3)
+        # A large negative term counts toward Top-10, but contributes no positive mass.
+        raw.loc[0, "k"] = -3.
+        scores = neuron_quality(*params, within_group_weights=raw)
+        self.assertAlmostEqual(scores.loc[0, "diversity"], .7 + .3 * 5 / 6)
+
+    def test_diversity_survives_zero_fusion_and_display_truncation(self):
+        from unittest.mock import patch
+        from explain_neuron_hier import explain_group_only
+        names = list("abcdefg")
+        groups = {"x": list(range(6)), "y": [6]}
+        wg = {"x": torch.tensor([-6., -5., -4., -3., -2., .2]), "y": torch.tensor([1.])}
+        fit = (list(groups), wg, {}, [], np.array([0., 1.]), 0., 0., dict.fromkeys(groups, 0.))
+        with patch("explain_neuron_hier.fit_groups_and_meta", return_value=fit):
+            result = explain_group_only(0, 0, None, None, None, None, names, groups, parse_arguments([]))
+        report = result["report"]
+        self.assertEqual(len(report["per_group_top"]["x"]), 5)
+        self.assertAlmostEqual(report["within_group_vector"][5], .2)
+        self.assertEqual(report["concept_vector"], [0.] * 6 + [1.])
+        self.assertAlmostEqual(report["diversity"], 1.)
 
     def test_reliability_and_negative_weight_ranking(self):
         from neuron_metrics import topk_reliability
